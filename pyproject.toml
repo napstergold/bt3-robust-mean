@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bt3-robust-mean"
+version = "0.1.0"
+description = "BT3 spectral trimming for robust mean estimation"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.26", "scipy>=1.11"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
+
+[project.optional-dependencies]
+benchmark = ["openpyxl>=3.1.5"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
