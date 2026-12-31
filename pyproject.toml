@@ -1,13 +1,16 @@
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "bt3-robust-mean"
-version = "0.1.0"
-description = "BT3 spectral trimming for robust mean estimation"
+version = "0.3.0"
+description = "Robust estimation of one or several means under heavy tails, with explicit error bounds"
 readme = "README.md"
 requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "Bogdan Rubtsov"}]
 dependencies = ["numpy>=1.26", "scipy>=1.11"]
 classifiers = [
     "Programming Language :: Python :: 3",
@@ -19,3 +22,11 @@ benchmark = ["openpyxl>=3.1.5"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[project.urls]
+Paper = "https://arxiv.org/abs/2612.09049"
+Source = "https://github.com/napstergold/bt3-robust-mean"
+Changelog = "https://github.com/napstergold/bt3-robust-mean/blob/main/CHANGELOG.md"
+
+[tool.setuptools.package-data]
+bt3_mean = ["_settings.json"]

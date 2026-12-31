@@ -1,0 +1,82 @@
+{
+  "fit_bt3_scalar": {
+    "location": [
+      2.012472792692593
+    ],
+    "scale": 2.728478585743637,
+    "trimmed_mass": 0.9985774245179968,
+    "gap_per_mass": 0.0,
+    "variance_bound_radius": 1.2251943759911619
+  },
+  "fit_bt3_vector": {
+    "location": [
+      -0.003806359388740077,
+      -0.016190426173799982,
+      0.008338964164183282,
+      -0.02553863571895748
+    ],
+    "scale": 1.9212767299543319,
+    "trimmed_mass": 1.5350567286626973,
+    "gap_per_mass": 6.931239330907239e-11,
+    "variance_bound_radius": null
+  },
+  "fit_bt3_sparse": {
+    "location": [
+      0.0
+    ],
+    "scale": 0.0,
+    "trimmed_mass": 1.0,
+    "gap_per_mass": 0.0,
+    "variance_bound_radius": 17.841501021427884
+  },
+  "confidence_interval_bt3": [
+    0.7872784167014313,
+    3.237667168683755
+  ],
+  "fit_fast_b_guard": {
+    "location": [
+      -0.4437600731587761,
+      0.1246691785759878,
+      0.12561601384656332,
+      0.2787992785115156
+    ],
+    "blocks": 26,
+    "main_rows": 4,
+    "trials": 0,
+    "rounds": 0,
+    "path": "guard",
+    "sketch_trials": 0,
+    "projected_trials": 0,
+    "sketch_accepts": 0
+  },
+  "fit_fast_b_active": {
+    "location": [
+      -0.0269293436707482,
+      -0.022768558702329016,
+      -0.008283284595373658,
+      -0.021307450679617836
+    ],
+    "blocks": 300,
+    "main_rows": 180,
+    "trials": 3,
+    "rounds": 15,
+    "path": "frank-wolfe",
+    "sketch_trials": 0,
+    "projected_trials": 0,
+    "sketch_accepts": 0
+  },
+  "fit_fast_b_sparse": {
+    "location": [
+      1.0,
+      1.0
+    ],
+    "blocks": 300,
+    "main_rows": 180,
+    "trials": 0,
+    "rounds": 0,
+    "path": "sparse",
+    "sketch_trials": 0,
+    "projected_trials": 0,
+    "sketch_accepts": 0
+  }
+}

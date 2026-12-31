@@ -1,3 +1,4 @@
-include RESULT.md
+include CHANGELOG.md
 include benchmark/online_retail.py
 include benchmark/online_retail.csv
+recursive-include tests *.py *.csv *.json *.md

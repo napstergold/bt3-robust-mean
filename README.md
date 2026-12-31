@@ -1,124 +1,80 @@
-# BT3 robust mean estimation
+# bt3-robust-mean
 
-`bt3-robust-mean` packages the practical mass-calibrated spectral trim (BT3) and a fast
-certified reference solver. Both estimate the ordinary population mean, including the
-contribution of real tail events. Input rows should be independent draws from the
-same distribution with finite covariance. Use meaningful units and rescale
-extreme-magnitude data before fitting to avoid floating-point overflow or underflow.
+A few very large observations can throw the sample average far off. This package estimates means from such data and tells you how large the error can be. It assumes only that the variance is finite, and it does not need to know the variance.
 
-## Install
-
-Requires Python 3.10 or later. The import name is `bt3_mean`.
+It accompanies the paper *Finite-sample bounds for mean estimation with an estimated scale* by Bogdan Rubtsov ([arXiv:2612.09049](https://arxiv.org/abs/2612.09049)).
 
 ```sh
 python -m pip install bt3-robust-mean
-python -B -W error -m unittest discover -s tests
 ```
 
-## Practical estimator
+## One mean
 
 ```python
-from bt3_mean import fit_bt3
+import numpy as np
+from bt3_mean import fit_mean, error_factor
 
-x = [12, 19, 24, 28, 35, 41, 55, 94, 110, 850, 2200, 28_000]
-print(fit_bt3(x).location[0])
+x = np.random.default_rng(1).pareto(2.2, 5000)
+fit = fit_mean(x, delta=0.001)
+print(fit.location, fit.scale)      # the estimate and the fitted scale
+print(fit.weights_removed.max())    # how much of an observation was discarded
+
+print(error_factor(5000, 0.001))    # 1.1478
 ```
 
-`fit_bt3(sample, delta=0.01, *, spectral_steps=1, variance_bound=None, value_range=None)`
-accepts a one-dimensional scalar sample or a two-dimensional array with one
-observation per row. It returns a `BT3Fit`.
+With probability at least `1 - delta` the error is at most
 
-| Field | Meaning |
+    K * sigma * sqrt(2 * log(1/delta) / N),    K = error_factor(N, delta),
+
+where `sigma` is the standard deviation of the population. For Gaussian data the ordinary average has this bound with K = 1. Here K is 1.1478 at N = 5,000 and delta = 0.001, for every distribution with a finite variance. Under the same assumption the best general bound for the ordinary average, Chebyshev's, is more than seven times larger.
+
+## Several means, and comparisons chosen after looking at the data
+
+```python
+from bt3_mean import fit_means, compare_means
+
+X = np.random.default_rng(2).standard_t(3, (5000, 5))    # one observation per row
+fit = fit_means(X, delta=0.01)
+print(fit.location, fit.error_factor)
+
+best, worst = fit.location.argmax(), fit.location.argmin()
+contrast = np.zeros(5)
+contrast[best], contrast[worst] = 1, -1
+print(compare_means(X, contrast, delta=0.01, variance_bound=3))
+```
+
+The bound holds for all linear combinations of the means at once. You may therefore look at the data first and decide afterwards which groups to compare. `variance_bound` is a cap on the population variance in every direction.
+
+## Intervals
+
+The error bound contains the unknown `sigma`. A finite variance alone does not give a confidence interval, because a sample can miss rare large values. `mean_interval` and `compare_means` need one more piece of information:
+
+| You know | Pass |
 | --- | --- |
-| `location` | Estimated mean as an array of length `d`, including when `d=1`. |
-| `scale` | Square root of the leading eigenvalue of retained scatter per main row, centered at the pilot. |
-| `trimmed_mass` | Sum of removed weights. The target is `log(1/delta)/3`. The sparse branch removes fewer residuals and returns the pilot. |
-| `gap_per_mass` | Floating-point primal–dual gap for the chosen trial penalty, divided by the trim mass. |
-| `variance_bound_radius` | Scalar half-width when a variance bound or value range is supplied. Defaults to `None`. |
+| a cap V on the population variance | `variance_bound=V` |
+| the smallest and largest possible value (one mean only) | `value_range=(a, b)` |
+| a bound on the share of the variance that comes from rare large values | `tail=(tau, theta)`, condition (2.6) of the paper |
 
-The practical estimator uses the first `ceil(sqrt(N*log(1/delta)))` rows for
-the pilot and fits weights to the remaining rows. The default does one spectral
-update after the isotropic trial. With `spectral_steps=0` it uses just that
-initial trial. Invalid confidence levels, insufficient sample sizes, empty
-feature axes and nonfinite inputs raise `ValueError`. Arithmetic uses
-ordinary floating point. The practical defaults bypass the guards of the
-asymptotic BT3 theorem. [BT3 theorem and solver](https://arxiv.org/abs/2612.09049v2)
+The tail interval compares observations 1 and 2, 3 and 4, and so on. Do not sort the data first.
 
-## Confidence intervals with a population bound
+## Where the bounds are proved
 
-```python
-from bt3_mean import confidence_interval_bt3
+`error_factor(N, delta, d)` returns the multipliers of Table 2 (one mean) and Table 9 (several means).
 
-# The application guarantees every possible observation is in [0, 30_000].
-lower, upper = confidence_interval_bt3(x, delta=0.05, value_range=(0, 30_000))
-```
+| | One mean | Several means |
+| --- | --- | --- |
+| N | 100, 200, 500, 2,000, 5,000, 20,000, 50,000 | 500, 2,000, 5,000, 20,000, 50,000 |
+| delta | 0.05, 0.01, 0.001, 0.0001, 0.000001 | the same |
+| d | 1 | 2, 3, 5, 10, 20, 50 |
 
-For scalar iid data, supply exactly one of `value_range=(a, b)` with known
-finite population support bounds or `variance_bound=V` with a known finite
-upper bound on the population variance. The range gives the variance bound
-`(b - a)**2 / 4`. The interval contains the calibrated median-of-means interval
-and has finite-sample coverage at least `1 - delta` in exact arithmetic under
-the supplied bound. To get the estimate and half-width from a single fit,
-pass the same bound to `fit_bt3`.
+For another sample size, discard observations, chosen without looking at their values, until you reach the next smaller N. For another delta, use the next smaller one. The fits themselves run for any N and delta. `d=12`, `delta=0.0008` is also available at N = 14,000 and 15,000.
 
-Finite variance alone cannot give a nontrivial confidence interval for the
-population mean with uniform finite-sample coverage. A rare, arbitrarily
-large observation can shift the population mean while leaving the observed
-sample unchanged with high probability. Requesting an interval without a
-bound raises `ValueError`. The sample variance and observed extrema do not
-certify population bounds. [Bahadur–Savage (1956)](https://doi.org/10.1214/aoms/1177728077)
+The theorems concern the exact minimizer and independent observations. The package computes the minimizer in floating point and checks its equations; it raises `ArithmeticError` if they are not met.
 
-## Fast certified solver
+## Earlier methods
 
-```python
-from bt3_mean import fit_fast_b
-
-reference = fit_fast_b([[value] for value in x], ell=7)
-print(reference.location, reference.path)
-```
-
-`fit_fast_b(sample, ell, *, rng=None, numerical_budget=None,
-trial_sketch_rank=None)` accepts an `N × d` array and a positive integer
-confidence input `ell`, in base-two log units. It returns a `FastBFit`
-with the estimate, block counts, trial and iteration counts, and solver path.
-Inspect `path` on every call. `"guard"` means the reference guards fired and
-the result is the sample mean. `"sparse"` means it returned the pilot.
-The demo setting `numerical_budget` enables the upstream benchmark solver
-with looser guards. A spent solver budget can raise `ArithmeticError`.
-A supplied NumPy generator enables sketch trials subject to rank and
-floating-point certificate checks.
-
-## Online Retail benchmark
-
-The table shows absolute-error quantiles in GBP across 50,000 iid resamples
-per sample size from 19,959 processed invoices. The target is the empirical
-mean gross invoice amount. [UCI Online Retail](https://doi.org/10.24432/C5BW33)
-
-| Sample size | Quantile | BT3 | Sample mean | Median of means | 1% trim | 1% winsor |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 256 | 99% | 169.76 | 582.64 | 184.01 | 171.77 | 163.40 |
-| 256 | 99.9% | 202.21 | 768.22 | 215.45 | 194.73 | 232.47 |
-| 1,024 | 99% | 100.61 | 191.42 | 112.25 | 139.32 | 113.39 |
-| 1,024 | 99.9% | 123.71 | 296.87 | 136.44 | 153.87 | 130.33 |
-
-The sample mean's tail errors were 1.9–3.8 times BT3's. BT3 beat median
-of means in all four cells. Trimming and winsorization each had one cell
-with lower error than BT3 at `n=256`, and BT3 led both at `n=1,024`.
-These numbers describe resampling from one retailer's invoices.
-
-The source distribution includes `RESULT.md`, the replay script and the
-full CSV with Monte Carlo uncertainty. Install `.[benchmark]` to replay
-the separately downloaded UCI workbook.
-
-The reference solver comes from `paper_fast_sharp_mean/code/fast_b.py`.
-The practical estimator and baseline routines come from
-`paper_efficient_sharp_mean/practical/`.
-
-
-## Citation
-
-B. Rubtsov, *Unknown-scale sharp mean estimation under finite covariance*, arXiv:2612.09049.
+`fit_means` used the two-step method of version 5 of the paper until release 0.2.0. That method is now `fit_means_two_step`. The methods of release 0.1.0, `fit_bt3`, `confidence_interval_bt3` and `fit_fast_b`, are unchanged.
 
 ## License
 
-MIT. Author: Bogdan Rubtsov (ORCID 0009-0003-0728-2805).
+MIT. The invoice data in `tests/data` come from the UCI Online Retail data set (CC BY 4.0).
